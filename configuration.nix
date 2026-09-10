@@ -4,7 +4,9 @@ let
      system = pkgs.system;
      config.allowUnfree = true;
   };
-  pkgs-mesa = import inputs.nixpkgs-mesa { inherit (pkgs.stdenv.hostPlatform) system; };
+
+  # UNCOMMENT IF USING AMD GPU
+  #pkgs-mesa = import inputs.nixpkgs-mesa { inherit (pkgs.stdenv.hostPlatform) system; };
 in
 {
   imports =
@@ -39,6 +41,7 @@ in
   networking.hostName = "nixos"; # Define your hostname.
   networking.networkmanager.enable = true;
   networking.wireguard.enable = true;
+  netowkring.firewall.enable = true;
   services.resolved.enable = true;
   services.tailscale.enable = true;
   services.mullvad-vpn.enable = true;
@@ -57,13 +60,49 @@ in
   programs.niri.enable = true;
   services.displayManager.ly.enable = true;
 
+  environment.sessionVariables = {
+    NIXOS_OZONE_WL = "1";
+    KWIN_DRM_NO_AMS = "1";
+  };
+
+  # UNCOMMENT IF USING A NVIDIA GPU
+  services.xserver.videoDrivers = [ "nvidia" ];
+  hardware.graphics = {
+    enable= true;
+    enable32Bit = true;
+  };
+  hardware.nvidia = {
+    modesetting.enable = true;
+    open = false; # SET TO TRUE IF USING RTX20XX OR NEWER NVIDIA GPU
+    nvidiaSettings = true;
+    package = config.boot.kernelPackage.nvidiaPackages.stable; # Alternatively use .beta or .latest
+
+    # Maybe try this:
+    #package = config.boot.kernelPackage.nvidiaPackages.legacy_535;
+
+    powerManagement.enable = false; # Set to true if seeing corruption when waking from sleep.
+    powermanagement.fingrained = false;
+
+    nvidiaPersistenced = true;
+
+    #Uncomment if you have a laptop with Intel/Nvidia (Optimus) graphics.
+    # Get bus IDs from `lspci | grep -E "VGA|3D"`.
+#     prime = {
+#       sync.enable = true;
+#       intelBusId = "PCI:0:2:0";
+#       nvidiaBusId = "PCI:1:0:0"
+#     };
+  }
+
   # Enable sound.
   services.pipewire = {
     enable = true;
     pulse.enable = true;
   };
+  security.rtkit.enable = true;
   
   hardware.bluetooth.enable = true;
+  hardware.bluetooth.powerOnBoot = true;
   services.power-profiles-daemon.enable = true;
   services.upower.enable = true;
   services.udisks2.enable = true;
@@ -78,12 +117,11 @@ in
 #  };
 
   # Enable touchpad support (enabled default in most desktopManager).
-  services.libinput.enable = true;
+  #services.libinput.enable = true;
 
   # Define a user account. Don't forget to set a password with ‘password = ’.
   users.users.jackson = {
    isNormalUser = true;
-   password = "krabbypatty";
    uid=1000;
    extraGroups = [ "wheel" "networkmanager" "audio" "video" "input"]; # Enable ‘sudo’ for the user.
    packages = with pkgs; [
@@ -91,7 +129,7 @@ in
    ];
   };
 
-  environment.sessionVariables.NIXOS_OZONE_WL = "1";
+
 
   xdg.portal = {
     enable = true;
@@ -136,6 +174,7 @@ in
     qownnotes
     neovim
     luaPackages.tree-sitter-cli
+    obsidian
     gcc
   ];
 
@@ -144,5 +183,14 @@ in
   ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+  # Tidy the Nix store:
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than-14d"'
+  };
+  nix.optimize.automatic = true;
+
   system.stateVersion = "26.05";
 }
