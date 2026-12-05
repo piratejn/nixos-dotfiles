@@ -23,6 +23,7 @@ in
         shellAliases = {
             v = "vim .";
 	    pyzi = "~/Documents/pystuff/fm/dist/main";
+	    reconstruct = "sudo nixos-rebuild switch --flake ."
         };
 
         bashrcExtra = ''
